@@ -4,7 +4,6 @@
 local M = {}
 
 local util = require('dirdiff.util')
-local state = require('dirdiff.state')
 
 local function get_script_path(script_name)
   -- Find the plugin's runtime path to locate the 'misc' directory.
