@@ -168,8 +168,8 @@ local function setup_buffer(bufnr, label)
   api.nvim_buf_set_option(bufnr, 'swapfile', false)
   api.nvim_buf_set_option(bufnr, 'buflisted', true)
   api.nvim_buf_set_option(bufnr, 'modifiable', false)
-  api.nvim_buf_set_option(bufnr, 'nowrap', true)
-  api.nvim_set_var('DirDiff_bufnr', bufnr, { scope = 'b' })
+  -- 'wrap' is a window option, set later on the window
+  vim.b[bufnr].DirDiff_bufnr = bufnr
   vim.fn.setbufvar(bufnr, '&filetype', 'DirDiff')
   api.nvim_buf_set_name(bufnr, '[DirDiff] ' .. label)
   setup_keymaps(bufnr)
@@ -210,6 +210,8 @@ function M.start_diff(pathL, pathR)
   api.nvim_win_set_option(winR, 'scrollbind', true)
   api.nvim_win_set_option(winL, 'cursorbind', true)
   api.nvim_win_set_option(winR, 'cursorbind', true)
+  api.nvim_win_set_option(winL, 'wrap', false)
+  api.nvim_win_set_option(winR, 'wrap', false)
 
   -- Create and start the task
   current_task = state.create_task(pathL, pathR, redraw_buffers)

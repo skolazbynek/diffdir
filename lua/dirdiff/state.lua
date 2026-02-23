@@ -32,7 +32,7 @@ function M.create_task(pathL, pathR, on_update)
 
     -- Diff state
     diff = -1, -- -1: checking, 0: same, 1: different
-    parent = {}, -- Root node has no parent
+    parent = nil, -- Root node has no parent
     child = {}, -- List of diff_node children
 
     -- UI state

@@ -13,7 +13,7 @@ local mark_path = nil
 function M.setup(user_config)
   config.merge(user_config)
 
-  vim.api.nvim_create_user_command('diffdir', function(opts)
+  vim.api.nvim_create_user_command('Diffdir', function(opts)
     if #opts.fargs < 2 then
       util.error_echo('diffdir requires two directory paths')
       return
@@ -25,7 +25,7 @@ function M.setup(user_config)
     desc = 'Diff two directories: diffdir <path1> <path2>',
   })
 
-  vim.api.nvim_create_user_command('diffdirmark', function(opts)
+  vim.api.nvim_create_user_command('Diffdirmark', function(opts)
     local path = opts.fargs[1]
     if not path or path == '' then
       path = vim.fn.expand('%:p')

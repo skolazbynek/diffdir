@@ -18,37 +18,46 @@ local function get_script_path(script_name)
   return util.normalize_path(plugin_root .. '/misc/' .. script_name)
 end
 
+local DIFF_SAME = 0
+local DIFF_DIFF = 1
+local DIFF_ONLY_L = 2
+local DIFF_ONLY_R = 3
+
+local function resolve_node_type(diff_status, raw_type)
+  local st = require('dirdiff.state').types
+  local is_dir = raw_type == 'DD'
+  if diff_status == DIFF_ONLY_L then
+    return is_dir and st.DIR_LEFT or st.FILE_LEFT
+  elseif diff_status == DIFF_ONLY_R then
+    return is_dir and st.DIR_RIGHT or st.FILE_RIGHT
+  else
+    return is_dir and st.DIR or st.FILE
+  end
+end
+
 local function parse_diff_output(task_data, output)
-  -- This function will parse the output from the python/shell script
-  -- and update the task_data.child table.
-  -- The logic here will be complex and needs to replicate the parsing
-  -- logic from the original Vimscript.
-
-  -- For now, we'll just log the output.
-  -- print("Received from job: " .. output)
-
-  -- Placeholder for parsing logic
   local lines = vim.split(output, '\n')
   local new_children = {}
-  local node_map = {} -- for quick parent lookup
+  local node_map = {}
 
   for _, line in ipairs(lines) do
-    -- Expected format: "diff_status type /path/to/node"
-    -- e.g., "0 DD /" for the root
-    -- e.g., "1 FF /file.txt"
     local parts = vim.split(line, ' ', { plain = true, trim = true })
     if #parts >= 3 then
-      local diff_status, node_type, node_path = parts[1], parts[2], table.concat(parts, ' ', 3)
+      local diff_status_str, raw_type, node_path = parts[1], parts[2], table.concat(parts, ' ', 3)
+      local diff_status = tonumber(diff_status_str) or -1
       local name = vim.fn.fnamemodify(node_path, ':t')
       local parent_path = vim.fn.fnamemodify(node_path, ':h')
 
+      -- Skip the synthetic root node
+      if node_path == '/' then goto continue end
+
       local diff_node = {
         name = name,
-        type = node_type,
-        diff = tonumber(diff_status) or -1,
+        type = resolve_node_type(diff_status, raw_type),
+        diff = diff_status,
         open = false,
         child = {},
-        parent = nil, -- To be linked
+        parent = nil,
       }
 
       node_map[node_path] = diff_node
@@ -67,6 +76,7 @@ local function parse_diff_output(task_data, output)
           table.insert(new_children, diff_node)
         end
       end
+    ::continue::
     end
   end
 
@@ -113,19 +123,22 @@ function M.update(task_data)
     end,
     on_stderr = function(_, data)
       if data then
-        util.error_echo('Diff job error: ' .. table.concat(data, '\n'))
+        local msg = vim.trim(table.concat(data, '\n'))
+        if msg ~= '' then
+          util.error_echo('Diff job error: ' .. msg)
+        end
       end
     end,
     on_exit = function(_, code)
       task_data.job_id = nil
+      task_data.debug.update_cost_time = vim.fn.localtime() - task_data.debug.update_start_time
       if code == 0 then
         parse_diff_output(task_data, task_data.job_buffer)
       else
         util.error_echo('Diff job failed with code: ' .. code)
-        task_data.diff = 1 -- Mark as different on error
+        task_data.diff = 1
+        task_data.on_update()
       end
-      task_data.debug.update_cost_time = vim.fn.localtime() - task_data.debug.update_start_time
-      task_data.on_update()
     end,
     stdout_buffered = true,
   })
